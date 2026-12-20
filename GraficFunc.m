@@ -10,5 +10,6 @@ function [] = GraficFunc(phi_range, theta_range, Matrix, xlable_Name, ylabel_Nam
         axis xy;
         grid on;
         colormap('jet');
+        clim([-60 0]);
     end
 end

@@ -11,10 +11,10 @@ D2_enable = 1;
 Nx = 25; Ny = 25; % Размеры антенной решётки 
 t = 0; % : 0.0001: 0.01; % Временная шкала 
 
-Ampl = [1 0.67]; % Амплитуда 
+Ampl = [1 0.5345]; % Амплитуда 
 SignalFreq = [1000 1100]; % Частота сигнала (Гц)
 
-ro = 0.85;      %Коэффициент взаимной корреляции
+ro = 0.99;      %Коэффициент взаимной корреляции
 fi = [0 acosd(ro)] * pi / 180; %начальная фаза
 %fi = 2 * pi * rand(size(Ampl));   %Случайная начальная фаза
 Ampl = Ampl .* exp(1j * fi);      %Комплексная амплитуда
@@ -67,8 +67,6 @@ fprintf('2D ПС: относительная ошибка = %.3e\n', err_2d);
 BEAMscan_xy_comp_Db = To_dB(D2BeamScan);
 GraficFunc(phi_range,theta_range, BEAMscan_xy_comp_Db, 'Угол \phi , ^\circ', 'Угол \theta ^\circ', 'ДПС через ДН', D1Comp_enable);
 
-  
-
 %% Расчет и сравнение ОПС через эквивалентные выражения
 
 [BEAMscan_x, BEAMscan_y, BEAMscan_xy] = Beam1D_F(Nx, Ny, B, t, phi_range, theta_range);
@@ -90,7 +88,7 @@ D1_BeamScan_y = zeros(1, numel(theta_range));
 
 for k = 1:length(SignalFreq)
     for l = 1:length(SignalFreq)
-        A = Signal(k, :) * Signal(l, :)' / length(t);
+        A = (Signal(k, :)) * (Signal(l, :))' / length(t);
         Cy_kl = Fy(Targets_y(k), Targets_y(l), Nx, Ny)/Ny;
         Cx_kl = Fx(Targets_x(k), Targets_x(l), Nx, Ny)/Nx;
         D1_BeamScan_x = D1_BeamScan_x + A * Cy_kl * (conj(DFx(k, :)) .* DFx(l, :));
@@ -110,8 +108,6 @@ fprintf('МПС vs BEAMscan_xy: %.3e\n', err_mps);
 err_mps_dps = norm(MPS - BEAMscan_2D) / norm(BEAMscan_2D);
 fprintf('МПС vs BEAMscan 2D: %.3e\n', err_mps_dps);
 
-
-
 %% Попробуем посчитать ДПС через функции МПС
 
 DFxy = zeros(numel(theta_range), numel(phi_range), length(SignalFreq), length(SignalFreq));
@@ -130,14 +126,13 @@ for l = 1:length(SignalFreq)
         for a = 1:length(SignalFreq)
             for b = 1:length(SignalFreq)
 
+                A = ((sqrt(Signal(l,:)) * sqrt(Signal(m,:))') / length(t)) * ((sqrt(Signal(a,:)) * sqrt(Signal(b,:))') / length(t));
+                Cy_kl = Fy(Targets_y(l), Targets_y(m), Nx, Ny)/Ny;
+                Cx_kl = Fx(Targets_x(a), Targets_x(b), Nx, Ny)/Nx;
+                
                 if (a==b)  % ДПС
                     if (m==a)
                         if (l==m)
-                            
-                            A = ((sqrt(Signal(l,:)) * sqrt(Signal(m,:))') / length(t)) * ((sqrt(Signal(a,:)) * sqrt(Signal(b,:)')) / length(t));
-                            Cy_kl = Fy(Targets_y(l), Targets_y(m), Nx, Ny)/Ny;
-                            Cx_kl = Fx(Targets_x(a), Targets_x(b), Nx, Ny)/Nx;
-                        
                             D1BeamScan_xy = D1BeamScan_xy + A * Cy_kl * Cx_kl * ( DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b)) );
                         end
                     end
@@ -147,9 +142,6 @@ for l = 1:length(SignalFreq)
                     if(b==m)
                         if (a~=b)
                             if (l~=m)
-                                A = ((sqrt(Signal(l,:)) * sqrt(Signal(m,:))') / length(t)) * ((sqrt(Signal(a,:)) * sqrt(Signal(b,:)')) / length(t));
-                                Cy_kl = Fy(Targets_y(l), Targets_y(m), Nx, Ny)/Ny;
-                                Cx_kl = Fx(Targets_x(a), Targets_x(b), Nx, Ny)/Nx;
                                 D1BeamScan_xy = D1BeamScan_xy + A * Cy_kl * Cx_kl * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b))) / (Cy_kl * Cx_kl);
                             end
                         end
@@ -171,6 +163,9 @@ fprintf('ДПС через ДН vs ДПС: %.3e\n', err_mps2);
 
 P_comp = zeros(numel(theta_range), numel(phi_range));
 
+MPS_compensation_DPS_corel_enable = 1;
+MPS_compensation_MPS_corel_enable = 1;
+
 for l = 1:length(SignalFreq)
     for m = 1:length(SignalFreq)
         for a = 1:length(SignalFreq)
@@ -181,12 +176,23 @@ for l = 1:length(SignalFreq)
                 Cy_kl = Fy(Targets_y(l), Targets_y(m), Nx, Ny)/Ny;
                 Cx_kl = Fx(Targets_x(a), Targets_x(b), Nx, Ny)/Nx;
                 
-                if (a==b) && (m==a) && (l==m)
-                    P_comp = P_comp + A * Cy_kl * Cx_kl * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b))) - A_lm * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b)));
-                elseif (a==l) && (b==m) && (a~=b) && (l~=m)
-                    P_comp = P_comp + A * Cy_kl * Cx_kl * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b))) - A_lm * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b)));
-                else
+                if (a==b) && (m==a) && (l==m)          % 1-я сумма: диагональные слагаемые
+                    P_comp = P_comp + (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b))) * A_lm * (A_lm - 1);
+                elseif (a==l) && (b==m) && (a~=b) && (l~=m)   % 2-я сумма: коррелированные слагаемые
+                    if MPS_compensation_DPS_corel_enable
+                        P_comp = P_comp + (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b))) * A_lm * (A_lm * Cy_kl * Cx_kl - 1);
+                    else
+                        P_comp = P_comp;
+                    end
+                elseif (l==m) && (a==b) && (a~=l)       % 3-я сумма: ложные пики на смежных координатах
                     P_comp = P_comp + A * Cy_kl * Cx_kl * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b)));
+                else                                    % 4-я сумма: остальные слагаемые
+                    if MPS_compensation_MPS_corel_enable
+                        P_comp = P_comp + A * Cy_kl * Cx_kl * (DFxy(:,:,l,a) .* conj(DFxy(:,:,m,b)));
+                    else 
+                        P_comp = P_comp;
+                    end
+
                 end
 
             end
@@ -202,6 +208,3 @@ fprintf('ДПС vs BEAMscan_xy компенсированный: %.3e\n', err_mp
 
 BEAMscan_xy_comp_Db = To_dB((BEAMscan_xy-P_comp));
 GraficFunc(phi_range,theta_range, BEAMscan_xy_comp_Db, 'Угол \phi , ^\circ', 'Угол \theta ^\circ', 'Компенсированный МПС ', D2_enable);
-
-BEAMscan_xy_comp_Db = To_dB((BEAMscan_xy-P_comp) - BEAMscan_2D);
-GraficFunc(phi_range,theta_range, BEAMscan_xy_comp_Db, 'Угол \phi , ^\circ', 'Угол \theta ^\circ', 'Компенсированный МПС - ДПС ', D2_enable);

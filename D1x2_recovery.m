@@ -10,13 +10,20 @@ D1Comp_enable = 1; %Компенсация искажений МПС
 PlotArrayEnable = 0;          %Рисовать элементы АР
 PlotD1Enable = 1;    %Отображать 2*1Д спектр
 
+% Компенсация искажения при коррелированных сигналах в ДПС
+MPS_compensation_DPS_corel_enable = 0;
+% Компенсация искажения при коррелированных сигналах в МПС
+MPS_compensation_MPS_corel_enable = 0;
+% Расчет МПС в P_cross_full
+MPS_full_EN = 1;
+
 %% Параметры 
 
-Nx = 25; Ny = 20; % Размеры антенной решётки 
+Nx = 25; Ny = 25; % Размеры антенной решётки 
 t = 0; % : 0.0001: 0.01; % Временная шкала 
 
-Ampl = [1 0.3 1]; % Амплитуда 
-SignalFreq = [1000 1100 2678]; % Частота сигнала (Гц)
+Ampl = [1 0.5]; % Амплитуда 
+SignalFreq = [1000 1100 ]; % Частота сигнала (Гц)
 
 ro = 0.8987654;      %Коэффициент взаимной корреляции
 %fi = [0 acosd(ro) -acos(ro)] * pi / 180; %начальная фаза
@@ -28,8 +35,8 @@ Ampl = Ampl .* exp(1j * fi);      %Комплексная амплитуда
 % Targets_x = [18.546, -11.65];
 % Targets_y = [-15.67, 15.76];
 
-Targets_x = [5, -17 0];         %Угол φ, азимут
-Targets_y = [5, -7 24];       %Угол θ, угол места
+Targets_x = [18.546, -11.65];           %Угол φ, азимут
+Targets_y = [-15.67, 5.76];             %Угол θ, угол места
 
 SNR = 10000;
 %Диапазон углов, в пределах которых расчитывается ДПС
@@ -55,12 +62,16 @@ if D1_enable
 
     %% Формирование компенсации
     
-    [P_cross,P_cross_full] = additional_P(Targets_x,Targets_y, phi_range, theta_range, Nx, Ny, length(Targets_x), Ampl);
+    [P_cross, MPS_full] = additional_P(Targets_x,Targets_y, phi_range, theta_range, Nx, Ny, length(Targets_x), Ampl, MPS_compensation_DPS_corel_enable, MPS_compensation_MPS_corel_enable, MPS_full_EN);
     %Вычисление компенсации
     
-    BEAMscan_xy_conp = BEAMscan_xy - P_cross;
+    if MPS_full_EN
+        err_mps2 = norm(BEAMscan_xy - MPS_full) / norm(MPS_full);
+        fprintf('МПС vs МПС модель через ДН: %.3e\n', err_mps2);
+    end
+    BEAMscan_xy_comp = BEAMscan_xy - P_cross;
 
-    BEAMscan_xy_comp_Db = To_dB(BEAMscan_xy_conp);
+    BEAMscan_xy_comp_Db = To_dB(BEAMscan_xy_comp);
     %BEAMscan_xy_Db = To_dB(abs(P_cross));
    
     GraficFunc(phi_range,theta_range, BEAMscan_xy_comp_Db, 'Угол \phi , ^\circ', 'Угол \theta ^\circ', 'МПС компенсированный', D1Comp_enable);
@@ -71,7 +82,7 @@ end
 if D2_enable
     [BEAMscan_2D] = Beam2D_F(B,phi_range, theta_range, Ny, Nx);
     
-    err_mps2 = norm(BEAMscan_2D - BEAMscan_xy_conp) / norm(BEAMscan_xy_conp);
+    err_mps2 = norm(BEAMscan_2D - BEAMscan_xy_comp) / norm(BEAMscan_xy_comp);
     fprintf('ДПС vs МПС компенсированный: %.3e\n', err_mps2);
 
     BEAMscan_2D_Db = To_dB(BEAMscan_2D );
